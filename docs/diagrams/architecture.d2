@@ -1,52 +1,69 @@
+vars: {
+  d2-config: {
+    layout-engine: elk
+    theme-id: 200
+    pad: 48
+  }
+}
+
+direction: right
+
 classes: {
-  svc: {
-    width: 150
-    height: 150
-    style.font-size: 20
-    label.near: top-center
-    icon.near: center-center
-  }
+  card: {width: 200; height: 120; label.near: bottom-center; icon.near: center-center; style: {border-radius: 12; stroke-width: 2; font-size: 16}}
+  web: {style: {fill: "#0C2A3A"; stroke: "#61DAFB"; font-color: "#E0F7FF"}}
+  svc: {style: {fill: "#172554"; stroke: "#60A5FA"; font-color: "#EFF6FF"}}
+  worker: {style: {fill: "#2E1065"; stroke: "#A78BFA"; font-color: "#F5F3FF"}}
+  queue: {style: {fill: "#451A03"; stroke: "#FBBF24"; font-color: "#FFFBEB"}}
+  store: {style: {fill: "#450A0A"; stroke: "#F87171"; font-color: "#FEF2F2"}}
+  ext: {style: {fill: "#0F172A"; stroke: "#94A3B8"; font-color: "#F1F5F9"}}
+  tier: {style: {fill: "#14141F"; stroke: "#475569"; stroke-dash: 4; border-radius: 16; font-color: "#CBD5E1"; font-size: 18}}
+  req: {style: {stroke: "#60A5FA"; stroke-width: 3}}
+  async: {style: {stroke: "#A78BFA"; stroke-width: 3; stroke-dash: 5}}
+  data: {style: {stroke: "#F87171"; stroke-width: 3}}
 }
 
-user: User {shape: person; style.font-size: 20; width: 80; height: 100; top: 480; left: 0}
-
-cluster: Kubernetes Cluster {
-  style.font-size: 22
-  top: 0
-  left: 160
-
-  minio: MinIO {icon: icons/minio.svg; shape: cylinder; class: svc; label.near: top-center; icon.near: bottom-center; width: 150; height: 150; top: 160; left: 40}
-  web: Web {icon: icons/react.svg; class: svc; top: 395; left: 40}
-  hermes: Hermes {icon: icons/go.svg; class: svc; top: 395; left: 330}
-
-  sync: "Domain services (gRPC)" {
-    style.font-size: 20
-    top: 80
-    left: 620
-    content: Content {icon: icons/go.svg; class: svc; top: 0; left: 0}
-    identity: Identity {icon: icons/go.svg; class: svc; top: 170; left: 0}
-    billing: Billing {icon: icons/go.svg; class: svc; top: 340; left: 0}
-    media: Media {icon: icons/go.svg; class: svc; top: 510; left: 0}
-  }
-
-  kafka: Kafka {icon: icons/apachekafka.svg; shape: queue; class: svc; width: 200; height: 100; top: 420; left: 1050}
-
-  workflow: Workflow {
-    style.font-size: 20
-    top: 235
-    left: 1480
-    worker: "Conductor Worker" {icon: icons/python.svg; class: svc; width: 200; top: 0; left: 0}
-    conductor: Conductor {icon: icons/go.svg; class: svc; width: 200; top: 200; left: 0}
-  }
-
-  pad: "" {style.opacity: 0; width: 10; height: 10; top: 930; left: 1900}
+client: "Client" {
+  class: tier
+  user: "User" {class: [card; ext]; icon: icons/user.svg}
+  web: "Web" {class: [card; web]; icon: icons/react.svg}
 }
 
-user -> cluster.web
-cluster.web -> cluster.hermes: GraphQL
-cluster.web -> cluster.minio: upload
-cluster.hermes -> cluster.sync: gRPC
-cluster.sync <-> cluster.kafka: events
-cluster.kafka -> cluster.workflow.worker: commands
-cluster.kafka <-> cluster.workflow.conductor: events
-cluster.workflow.worker -> cluster.sync.content: result (gRPC)
+gateway: "Gateway" {
+  class: tier
+  hermes: "Hermes\nGraphQL" {class: [card; svc]; icon: icons/go.svg}
+}
+
+services: "Domain services · gRPC" {
+  class: tier
+  grid-columns: 2
+  identity: "Identity" {class: [card; svc]; icon: icons/go.svg}
+  billing: "Billing" {class: [card; svc]; icon: icons/go.svg}
+  media: "Media" {class: [card; svc]; icon: icons/go.svg}
+  content: "Content" {class: [card; svc]; icon: icons/go.svg}
+}
+
+messaging: "Messaging" {
+  class: tier
+  kafka: "Kafka" {class: [card; queue]; icon: icons/apachekafka.svg}
+}
+
+workflow: "Workflow" {
+  class: tier
+  conductor: "Conductor" {class: [card; svc]; icon: icons/go.svg}
+  worker: "Conductor Worker\nWhisper · LLM · TTS" {class: [card; worker]; icon: icons/python.svg}
+}
+
+stores: "Data stores" {
+  class: tier
+  postgres: "PostgreSQL\none per service" {class: [card; store]; icon: icons/postgresql.svg}
+  minio: "MinIO\nmedia files" {class: [card; store]; icon: icons/minio.svg}
+  redis: "Redis\nrate limits" {class: [card; store]; icon: icons/redis.svg}
+}
+
+client.user -> client.web {class: req}
+client.web -> gateway.hermes {class: req}
+gateway.hermes -> services {class: req}
+services <-> messaging {class: async}
+messaging <-> workflow {class: async}
+workflow -> services {class: req}
+services -> stores {class: data}
