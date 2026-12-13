@@ -1,33 +1,56 @@
-classes: {
-  svc: {
-    width: 200
-    height: 150
-    style.font-size: 20
-    label.near: top-center
-    icon.near: center-center
+vars: {
+  d2-config: {
+    layout-engine: elk
+    theme-id: 200
+    pad: 48
   }
 }
 
-dev: Developer {icon: icons/user.svg; class: svc; width: 160; top: 120; left: 0}
+direction: right
 
-actions: GitHub Actions {
-  style.font-size: 22
-  top: 60
-  left: 360
-  checks: "Web + Go checks" {icon: icons/github.svg; class: svc; top: 0; left: 0}
-  build: "Build & push" {icon: icons/github.svg; class: svc; top: 0; left: 300}
+classes: {
+  card: {width: 200; height: 120; label.near: bottom-center; icon.near: center-center; style: {border-radius: 12; stroke-width: 2; font-size: 16}}
+  web: {style: {fill: "#0C2A3A"; stroke: "#61DAFB"; font-color: "#E0F7FF"}}
+  svc: {style: {fill: "#172554"; stroke: "#60A5FA"; font-color: "#EFF6FF"}}
+  worker: {style: {fill: "#2E1065"; stroke: "#A78BFA"; font-color: "#F5F3FF"}}
+  queue: {style: {fill: "#451A03"; stroke: "#FBBF24"; font-color: "#FFFBEB"}}
+  store: {style: {fill: "#450A0A"; stroke: "#F87171"; font-color: "#FEF2F2"}}
+  ext: {style: {fill: "#0F172A"; stroke: "#94A3B8"; font-color: "#F1F5F9"}}
+  tier: {style: {fill: "#14141F"; stroke: "#475569"; stroke-dash: 4; border-radius: 16; font-color: "#CBD5E1"; font-size: 18}}
+  req: {style: {stroke: "#60A5FA"; stroke-width: 3}}
+  async: {style: {stroke: "#A78BFA"; stroke-width: 3; stroke-dash: 5}}
+  pull: {style: {stroke: "#94A3B8"; stroke-width: 3}}
 }
 
-ghcr: GHCR {icon: icons/github.svg; class: svc; top: 120; left: 1160}
+dev: "Developer" {class: [card; ext]; icon: icons/user.svg}
 
-gitops: "k8s-deploy repo" {icon: icons/github.svg; class: svc; top: 420; left: 420}
-argocd: ArgoCD {icon: icons/argo.svg; class: svc; top: 420; left: 790}
-cluster: "Kubernetes (k3s)" {icon: icons/kubernetes.svg; class: svc; top: 420; left: 1160}
+ci: "GitHub Actions" {
+  class: tier
+  checks: "Web + Go checks" {class: [card; ext]; icon: icons/github.svg}
+  build: "Build and push" {class: [card; ext]; icon: icons/github.svg}
+}
 
-dev -> actions.checks: push to master
-actions.checks -> actions.build: pass
-actions.build -> ghcr: "images :sha"
-dev -> gitops: bump image tags
-gitops -> argocd: watch
-argocd -> cluster: sync
-ghcr -> cluster: pull
+registry: "Registry" {
+  class: tier
+  ghcr: "GHCR\nimages tagged by SHA" {class: [card; ext]; icon: icons/github.svg}
+}
+
+gitops: "GitOps" {
+  class: tier
+  repo: "k8s-deploy repo\nimage tag bump PR" {class: [card; ext]; icon: icons/github.svg}
+  argocd: "ArgoCD\napp-of-apps" {class: [card; worker]; icon: icons/argo.svg}
+}
+
+cluster: "Kubernetes · k3s" {
+  class: tier
+  common: "common namespace\nshared infrastructure" {class: [card; svc]; icon: icons/kubernetes.svg}
+  app: "media-notes namespace\n8 components" {class: [card; svc]; icon: icons/kubernetes.svg}
+}
+
+dev -> ci.checks {class: req}
+ci.checks -> ci.build {class: req}
+ci.build -> registry.ghcr {class: req}
+ci.build -> gitops.repo {class: async}
+gitops.repo -> gitops.argocd {class: async}
+gitops.argocd -> cluster {class: async}
+registry.ghcr -> cluster {class: pull}
